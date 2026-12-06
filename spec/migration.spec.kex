@@ -207,7 +207,7 @@ describe("Harmat.Migration against a database") do
     Assert.equal(Harmat.Migration.rollback(connection, history, 5), Ok(["create_users"]))
     Assert.equal(Harmat.Migration.rollback(connection, history), Ok([]))
     Assert.equal(Harmat.Migration.migrate(connection, history).map { |done| done.count }, Ok(4))
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("changes a column, keeping the rows and indexes, and refuses rows it would not let in") do
@@ -249,7 +249,7 @@ describe("Harmat.Migration against a database") do
     Assert.equal(Harmat.Migration.rollback(connection, history + [allowOwners]), Ok(["allow_owners"]))
     Assert.truthy(Harmat.Odbc.execute(connection, person("eve", "owner")).error?)
     Assert.equal(Harmat.Odbc.query(connection, listed).map { |rows| rows.count }, Ok(2))
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("assigns serial primary keys on this database") do
@@ -271,6 +271,6 @@ describe("Harmat.Migration against a database") do
     let listed = Harmat.Odbc.selecting(table, ["id", "name"], [], [])
     Assert.equal(Harmat.Odbc.query(connection, listed), Ok([["1", "sprocket"], ["2", "cog"]]))
     Assert.equal(Harmat.Migration.rollback(connection, [widgets]), Ok(["create_widgets"]))
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 end

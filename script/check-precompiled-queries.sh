@@ -70,13 +70,13 @@ grep -E 'DELETE FROM users WHERE id = \?$' "$work/delete-sql" >/dev/null || fail
 
 cat > "$work/expected" <<'EXPECTED'
 SELECT id, email FROM users WHERE id = ?
-[ada]
+["ada"]
 SELECT id, email FROM users WHERE id = ?
-[bob]
+["bob"]
 SELECT id, email FROM users WHERE id = ? LIMIT 2
 SELECT id, email FROM users WHERE id = ? LIMIT 7
 DELETE FROM users WHERE id = ?
-[ada]
+["ada"]
 EXPECTED
 
 # Both execution engines must preserve distinct parameter values and limits.

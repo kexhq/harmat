@@ -384,7 +384,7 @@ describe("Harmat.Database against a database") do
       Assert.equal(written.get("u3").or([]).map { |row| row.get("id").or("") }, ["p2"])
       Assert.equal(written.get("nobody"), None)
     end
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("keeps a transaction's statements together: all of them, or none") do
@@ -438,7 +438,7 @@ describe("Harmat.Database against a database") do
     # What was kept is there for another connection.
     let other = Harmat.Odbc.connect(dsn(file)).try
     Assert.equal(Harmat.Odbc.query(other, Harmat.Odbc.plain("SELECT id FROM users")), Ok([["u1"]]))
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("sends a query once inside cache, until something changes") do
@@ -509,7 +509,7 @@ describe("Harmat.Database against a database") do
         Assert.equal(told(), ["2 rows", "2 rows"])
       end
     end
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 end
 

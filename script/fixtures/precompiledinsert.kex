@@ -31,9 +31,9 @@ record Echoing do
 end
 
 make Echoing, implement: Harmat.Connection do
-  foul run(statement: Statement) -> Result<Integer, String> = Error("${statement.statement} ${statement.params}")
-  foul runMany(statement: Statement) -> Result<Integer, String> = Error("${statement.statement} ${statement.params}")
-  foul ask(statement: Statement) -> Result<[[String]], String> = Error("${statement.statement} ${statement.params}")
+  foul run(statement: Statement) -> Result<Integer, String> = Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
+  foul runMany(statement: Statement) -> Result<Integer, String> = Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
+  foul ask(statement: Statement) -> Result<[[String]], String> = Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   foul transaction(work: Block<Result<Any, String>>) -> Result<Any, String> = work()
 end
 
