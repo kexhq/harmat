@@ -444,7 +444,7 @@ let read(text, kind) do
     "Integer" => text.trim.split(".").first.or("").to(Integer)
     "Float" => text.trim.to(Float)
     "Bool" => Just(TRUTHS.contains?(text.trim))
-    "Option" => text.empty? then Just(None) else read(text, kind.args.first.or(Type.named("String"))).map { |inner| Just(inner) }
+    "Optional" => text.empty? then Just(None) else read(text, kind.args.first.or(Type.named("String"))).map { |inner| Just(inner) }
     "List" => do
       let itemType = kind.args.first.or(Type.named("String"))
       let parts = text.split(",").map { |part| part.trim }.reject { |part| part.empty? }
@@ -465,7 +465,7 @@ let TRUTHS = ["TRUE", "true", "t", "1", "yes"]
 constructed : String -> Type -> Any?
 let constructed(text, kind) = kind.constructorNames
   .find { |constructor| snaked(constructor) == text.trim }
-  .into { |constructor| kind.variant(constructor).optional }
+  .into { |constructor| kind.variant(constructor).to(Optional) }
 
 # The conditions that a table's columns hold these values, each written as
 # its column stores it. A name the table does not declare matches no row.
@@ -984,8 +984,8 @@ private do
   cell : Type -> Any -> Any
   let cell(kind, held) do
     let value : Any = match (kind.name, held) do
-      ("Option", None) => ""
-      ("Option", Just(inner)) => inner
+      ("Optional", None) => ""
+      ("Optional", Just(inner)) => inner
       ("List", items) => do
         let itemType = kind.args.first.or(Type.named("String"))
         items.map { |item| itemType.adt? then spelled(item) else "${item}" }.join(",")

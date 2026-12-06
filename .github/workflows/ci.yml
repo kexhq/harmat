@@ -30,12 +30,17 @@ jobs:
   test:
     name: Build and specs
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     container:
       image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:rc' }}
     env:
       # The SQLite ODBC driver by the name Debian registers it under.
       HARMAT_SPEC_DRIVER: SQLite3
+      # Tey runs the compiler built below, not the image's.
+      TEY_KEX: ${{ github.workspace }}/kex/build/kex
+      KEX: ${{ github.workspace }}/kex/build/kex
+      KEX_STDLIB_DIR: ${{ github.workspace }}/kex/src/stdlib
+      KEX_RUNTIME_DIR: ${{ github.workspace }}/kex/build/runtime/beam
     steps:
       - name: Install git and the SQLite ODBC driver
         run: |
@@ -44,13 +49,13 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # Kex 0.4.0-rc.3 has the compiler support Harmat tests, but is not
-      # released yet. Build the merged compiler source directly instead of
-      # waiting for a toolchain image release.
+      # The Kex Harmat is written for (`into`, the serving redesign of
+      # kexhq/kex#1023) is in no toolchain image yet. Build the compiler from
+      # the head of that stack (kexhq/kex#1049) instead.
       - uses: actions/checkout@v4
         with:
           repository: kexhq/kex
-          ref: d20a580b5a9d9a768aa5641c9f1ecbe02a7dbef4
+          ref: 5eae315f4aa7162d8f14d99cb3de9e810d819472
           path: kex
 
       - name: Install Kex build dependencies
@@ -73,16 +78,12 @@ jobs:
         run: tey test
 
       - name: Query precompilation acceptance
-        env:
-          KEX: ${{ github.workspace }}/kex/build/kex
-          KEX_STDLIB_DIR: ${{ github.workspace }}/kex/src/stdlib
-          KEX_RUNTIME_DIR: ${{ github.workspace }}/kex/build/runtime/beam
         run: sh script/check-precompiled-queries.sh
 
   postgres:
     name: Specs on PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     container:
       image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:rc' }}
     services:
@@ -102,6 +103,10 @@ jobs:
       # Everything of a connection string but the database: each spec gets
       # one of its own, since each makes the tables it needs.
       POSTGRES_DSN: Driver={PostgreSQL Unicode};Server=postgres;Port=5432;Uid=harmat;Pwd=harmat
+      TEY_KEX: ${{ github.workspace }}/kex/build/kex
+      KEX: ${{ github.workspace }}/kex/build/kex
+      KEX_STDLIB_DIR: ${{ github.workspace }}/kex/src/stdlib
+      KEX_RUNTIME_DIR: ${{ github.workspace }}/kex/build/runtime/beam
     steps:
       - name: Install git, the PostgreSQL ODBC driver and psql
         run: |
@@ -109,6 +114,22 @@ jobs:
           apt-get install -y --no-install-recommends git ca-certificates unixodbc odbc-postgresql postgresql-client
 
       - uses: actions/checkout@v4
+
+      # The same compiler as the test job.
+      - uses: actions/checkout@v4
+        with:
+          repository: kexhq/kex
+          ref: 5eae315f4aa7162d8f14d99cb3de9e810d819472
+          path: kex
+
+      - name: Install Kex build dependencies
+        run: |
+          apt-get install -y --no-install-recommends build-essential cmake libgmp-dev libpcre2-dev libreadline-dev libboost-context-dev libssl-dev erlang-dev
+
+      - name: Build Kex compiler
+        run: |
+          cmake -S kex -B kex/build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+          cmake --build kex/build --parallel 2
 
       - name: Install dependencies
         run: tey install

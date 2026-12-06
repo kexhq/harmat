@@ -54,7 +54,7 @@ end
 
 make Echoing, implement: Harmat.Connection do
   foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    return Error("${statement.statement} ${statement.params}")
+    return Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   end
 
   foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
@@ -68,7 +68,7 @@ make Echoing, implement: Harmat.Connection do
   end
 
   foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
-    return Error("${statement.statement} ${statement.params}")
+    return Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   end
 
   # Runs the work as it is: an echo has nothing to keep or undo.
