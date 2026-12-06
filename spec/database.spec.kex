@@ -54,15 +54,21 @@ end
 
 make Echoing, implement: Harmat.Connection do
   foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    return Error("${statement.statement} ${statement.params}")
+    return Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   end
 
   foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    return Ok(statement.params.first.map { |values| values.count }.or(0))
+    let counted = statement.params.first.map do |values|
+      match values do
+        row: [Any] => row.count
+        _ => 0
+      end
+    end
+    return Ok(counted.or(0))
   end
 
   foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
-    return Error("${statement.statement} ${statement.params}")
+    return Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   end
 
   # Runs the work as it is: an echo has nothing to keep or undo.
@@ -378,7 +384,7 @@ describe("Harmat.Database against a database") do
       Assert.equal(written.get("u3").or([]).map { |row| row.get("id").or("") }, ["p2"])
       Assert.equal(written.get("nobody"), None)
     end
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("keeps a transaction's statements together: all of them, or none") do
@@ -432,7 +438,7 @@ describe("Harmat.Database against a database") do
     # What was kept is there for another connection.
     let other = Harmat.Odbc.connect(dsn(file)).try
     Assert.equal(Harmat.Odbc.query(other, Harmat.Odbc.plain("SELECT id FROM users")), Ok([["u1"]]))
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 
   it("sends a query once inside cache, until something changes") do
@@ -503,7 +509,7 @@ describe("Harmat.Database against a database") do
         Assert.equal(told(), ["2 rows", "2 rows"])
       end
     end
-    FS.File.delete(file)
+    FS.File.delete(file).or(())
   end
 end
 
