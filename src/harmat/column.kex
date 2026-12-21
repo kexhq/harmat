@@ -195,6 +195,8 @@ end
 # `admin?` is "admin", `GroupChat` is "group_chat".
 snaked : String -> String
 let snaked(name) do
+  # Most names have no capital and no `?`, and are their own snake case.
+  return name if name.lowerCase == name && !name.endsWith?("?")
   let bare = name.endsWith?("?") then name.take(name.count - 1) else name
   let letters = bare.chars.map { |char|
     char.upper? then "_${char}".lowerCase else "${char}"
