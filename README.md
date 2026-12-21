@@ -29,7 +29,7 @@ In your package's `package.kex`:
 tey("harmat", git: "https://github.com/kexhq/harmat", branch: "main")
 ```
 
-then `tey install`. Harmat needs Kex 0.4.0-rc.1 or newer, and at run time
+then `tey install`. Harmat needs Kex 0.4.0-rc.6 or newer, and at run time
 unixODBC with a driver for your database (see [Connecting](#connecting)).
 
 ## Tables
