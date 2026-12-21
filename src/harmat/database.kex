@@ -385,25 +385,44 @@ end
 # this module). Not a decoder written for each record: the type's own
 # fields say what to read, as Kex knows them at run time.
 decoded : {String: String} -> Type<T> -> {String: String} -> Result<T, String>
-let decoded(row, kind, renamed) do
+let decoded(row, kind, renamed) = decodedAs(row, Type.of(kind), columnsOf(kind, renamed))
+
+# Each row as a record of type `kind`, or the first reason one could not be.
+# Which column holds each field is worked out once, not once a row: the
+# names are the same in every row, and spelling one in snake case was most
+# of what reading a row cost. The records are gathered newest first and
+# turned round at the end, since adding one to the end copied the list.
+decodedAll : [{String: String}] -> Type<T> -> {String: String} -> Result<[T], String>
+let decodedAll(rows, kind, renamed) do
   let model = Type.of(kind)
-  let values = model.fields.reduce({}) { |found, field|
-    let column = renamed.get(field.name).or(snaked(field.name))
-    let value = row.get(column).into { |text| read(text, field.valueType) }
-    match value do
+  let columns = columnsOf(kind, renamed)
+  let gathered : Result<[T], String> = rows.reduce(Ok([])) { |done, row|
+    done.into { |records| decodedAs(row, model, columns).map { |built| [built | records] } }
+  }
+
+  gathered.map(&.reverse)
+end
+
+# Each field of `kind` with the column it is read from: the one `renamed`
+# gives it, or its name in snake case.
+columnsOf : Type<T> -> {String: String} -> [(Type.Field, String)]
+let columnsOf(kind, renamed) = Type.of(kind).fields.map { |field|
+  (field, renamed.get(field.name).or(snaked(field.name)))
+}
+
+# A record of `model`'s type from a row, each field read from its column.
+decodedAs : {String: String} -> Type<T> -> [(Type.Field, String)] -> Result<T, String>
+let decodedAs(row, model, columns) do
+  let values = columns.reduce({}) { |found, (field, column)|
+    match row.get(column).into { |text| read(text, field.valueType) } do
       Just(held) => found.put(field.name, held)
       None => found
     end
   }
   let built : Result<T, String> = model.construct(values)
+
   built
 end
-
-# Each row as a record of type `kind`, or the first reason one could not be.
-decodedAll : [{String: String}] -> Type<T> -> {String: String} -> Result<[T], String>
-let decodedAll(rows, kind, renamed) = rows.reduce(Ok([])) { |done, row|
-  done.into { |records| decoded(row, kind, renamed).map { |built| records + [built] } }
-}
 
 # A selected cell as its requested type. Used when a query projects one
 # column to a value instead of a record.
