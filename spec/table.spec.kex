@@ -1,9 +1,8 @@
 using Harmat.Migration, as: Migration
 using Harmat.Migration, only: [createTable, addColumn, removeColumn, changeColumn, addIndex]
-using Harmat.Table, as: Table
 using Harmat.Table, only: [Definition]
 
-let users = Table.define :users do |t|
+let users = Harmat.Table.define :users do |t|
   t.text(:id, primaryKey: true)
   t.text(:email)
   t.bigint(:credit, default: 0)
@@ -28,7 +27,7 @@ describe("Harmat.Table") do
   it("lets in the constructors of a sum type, by their names in snake case") do
     Assert.equal(Harmat.Column.choices(Type.of(Shade)), ["light", "dark", "midnight_blue"])
     Assert.equal(Harmat.Column.choices(Type.of(Mixed)), ["ready"])
-    let themes = Table.define :themes do |t|
+    let themes = Harmat.Table.define :themes do |t|
       t.text(:shade, oneOf: Harmat.Column.choices(Type.of(Shade)))
     end
     Assert.equal(themes.columns.first.map { |column| column.allowed }, Just(["light", "dark", "midnight_blue"]))
@@ -56,18 +55,18 @@ describe("Harmat.Table") do
   it("says what was declared but never migrated, and the reverse") do
     Assert.equal(Harmat.Table.drift([users], [createUsers]), ["users.credit is declared but no migration adds it"])
     Assert.equal(Harmat.Table.drift([], [createUsers]), ["table users is migrated but not declared"])
-    let accounts = Table.define :accounts do |t|
+    let accounts = Harmat.Table.define :accounts do |t|
       t.text(:id, primaryKey: true)
     end
     Assert.equal(Harmat.Table.drift([users, accounts], [createUsers, addCredit]), ["table accounts is declared but no migration creates it"])
   end
 
   it("derives what belongs to what, and has many of what, from the belongsTos") do
-    let teams = Table.define :teams, doc: "Named sets of people" do |t|
+    let teams = Harmat.Table.define :teams, doc: "Named sets of people" do |t|
       t.text(:id, primaryKey: true)
       t.text(:handle, doc: "What it is mentioned by")
     end
-    let members = Table.define :team_members do |t|
+    let members = Harmat.Table.define :team_members do |t|
       t.text(:id, primaryKey: true)
       t.belongsTo(:team, :teams)
       t.belongsTo(:person, :users, doc: "Who is in it")
@@ -107,10 +106,10 @@ describe("Harmat.Table") do
   end
 
   it("takes a reference by references:, named by inverse:, and what a table has through another") do
-    let teams = Table.define :teams do |t|
+    let teams = Harmat.Table.define :teams do |t|
       t.text(:id, primaryKey: true)
     end
-    let members = Table.define :team_members do |t|
+    let members = Harmat.Table.define :team_members do |t|
       t.text(:id, primaryKey: true)
       t.text(:team_id, references: :teams)
       t.belongsTo(:person, :users, inverse: :memberships)
@@ -123,10 +122,10 @@ describe("Harmat.Table") do
     Assert.equal(Harmat.Table.throughs(tables, teams).map { |through| "${through.name} via ${through.join}.${through.second.column}" }, [
       "users via team_members.person_id"
     ])
-    let numbered = Table.define :numbered do |t|
+    let numbered = Harmat.Table.define :numbered do |t|
       t.bigint(:id, primaryKey: true)
     end
-    let pointing = Table.define :pointing do |t|
+    let pointing = Harmat.Table.define :pointing do |t|
       t.text(:id, primaryKey: true)
       t.text(:numbered_id, references: :numbered)
     end
@@ -145,12 +144,12 @@ describe("Harmat.Table") do
   end
 
   it("names a has-many where it is declared, and refuses one with no reference back") do
-    let teams = Table.define :teams do |t|
+    let teams = Harmat.Table.define :teams do |t|
       t.text(:id, primaryKey: true)
       t.hasMany(:members, :team_members)
       t.text(:name)
     end
-    let members = Table.define :team_members do |t|
+    let members = Harmat.Table.define :team_members do |t|
       t.text(:id, primaryKey: true)
       t.belongsTo(:team, :teams)
       t.belongsTo(:user, :users)
@@ -176,7 +175,7 @@ describe("Harmat.Table") do
     Assert.equal(Harmat.Migration.statements(created).first.or(""), "CREATE TABLE teams (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL\n)")
     Assert.equal(Harmat.Table.drift(tables, [createUsers, addCredit, created]), [])
 
-    let messages = Table.define :messages do |t|
+    let messages = Harmat.Table.define :messages do |t|
       t.text(:id, primaryKey: true)
       t.hasMany(:replies, :messages, via: :parent_id)
       t.hasMany(:quotes, :messages)
@@ -204,13 +203,13 @@ describe("Harmat.Table") do
   it("describes without changing the SQL, and names a reference to nothing") do
     # What a column is for and what it refers to are not in the database: a
     # migration that says neither has made what is declared.
-    let described = Table.define :users do |t|
+    let described = Harmat.Table.define :users do |t|
       t.text(:id, primaryKey: true, doc: "Who they are")
       t.text(:email, doc: "Where they are written to")
       t.bigint(:credit, default: 0)
     end
     Assert.equal(Harmat.Table.drift([described], [createUsers, addCredit]), [])
-    let posts = Table.define :posts do |t|
+    let posts = Harmat.Table.define :posts do |t|
       t.text(:id, primaryKey: true)
       t.belongsTo(:author, :authors)
       t.belongsTo(:user, :users)

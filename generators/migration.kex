@@ -10,20 +10,26 @@
 using JSON
 using Harmat.Generators.Migration, only: [Existing]
 
-let member(object: Any, key: String) -> Any do
-  match object[key] do
-    Just(value) => value
-    None => None
+# The invocation Tey hands a generator: one line of JSON on stdin.
+foul invocation -> JSON.Value do
+  return JSON.parse(IO.readLine.try.or("")).or(JSON.Null)
+rescue return JSON.Null
+end
+
+# A field of a JSON object, or `Null` when it is absent or the value is no
+# object.
+let member(value: JSON.Value, key: String) -> JSON.Value do
+  match value do
+    fields: {String: JSON.Value} => fields.get(key).or(JSON.Null)
+    _ => JSON.Null
   end
 end
 
-let text(object: Any, key: String) -> String do
-  match object do
-    None => ""
-    _ => match object[key] do
-      Just(value) => "${value}"
-      None => ""
-    end
+# A string field of a JSON object, or "" when it is absent or not a string.
+let text(value: JSON.Value, key: String) -> String do
+  match member(value, key) do
+    found: String => found
+    _ => ""
   end
 end
 
@@ -44,7 +50,6 @@ foul existing(directory: String) -> [Existing] do
 end
 
 main do
-  let invocation = JSON.parse(IO.getLine.or("")).or({})
   let context = member(invocation, "context")
   let root = text(context, "workspaceRoot")
   let name = text(member(context, "options"), "name")

@@ -1,11 +1,10 @@
 # The schema remains an ordinary function, also usable at runtime. Only the
 # query recipe is compiled; its result is SQL and parameters, not a schema.
 using Harmat.Database, as: Database
-using Harmat.Table, as: Table
 using Harmat.Odbc, only: [Statement]
 
 let users() -> Harmat.Table.Definition do
-  Table.define :users do |t|
+  Harmat.Table.define :users do |t|
     t.text(:id, primaryKey: true)
     t.text(:email)
   end
