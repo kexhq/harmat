@@ -487,7 +487,8 @@ describe("Harmat.Database against a database") do
           end
           Assert.equal(told(), ["2 rows (cache)"])
           Assert.truthy(Database.caching?())
-        end
+          Ok(())
+        end.try
         Assert.falsy(Database.caching?())
 
         # A failure inside it does not leave the process caching.
