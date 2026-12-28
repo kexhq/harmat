@@ -10,7 +10,7 @@
 # Set on the repository (Settings → Secrets and variables → Actions):
 #
 #   KEX_IMAGE   variable, optional: the Kex toolchain image, when it is not
-#               ghcr.io/kexhq/kex:rc
+#               ghcr.io/kexhq/kex:latest
 name: CI
 
 on:
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     container:
-      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:rc' }}
+      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:latest' }}
     env:
       # The SQLite ODBC driver by the name Debian registers it under.
       HARMAT_SPEC_DRIVER: SQLite3
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     container:
-      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:rc' }}
+      image: ${{ vars.KEX_IMAGE || 'ghcr.io/kexhq/kex:latest' }}
     services:
       postgres:
         image: postgres:17
