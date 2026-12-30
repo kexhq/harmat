@@ -39,6 +39,6 @@ describe("Harmat.Store") do
       Assert.truthy(undone.error?)
       Assert.equal(Database.select().from(notes).count, Ok(5))
     end
-    Assert.equal(store.rollBack(1), Ok(["create_notes"]))
+    Assert.equal(store.rollback(1), Ok(["create_notes"]))
   end
 end

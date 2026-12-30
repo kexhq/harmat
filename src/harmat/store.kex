@@ -29,7 +29,7 @@ serving Owner do
 
   foul slot migrate -> [String] or! String = Harmat.Migration.migrate(@connection, @migrations)
 
-  foul slot rollBack(count: Integer) -> [String] or! String do
+  foul slot rollback(count: Integer) -> [String] or! String do
     Harmat.Migration.rollback(@connection, @migrations, count)
   end
 
@@ -74,7 +74,7 @@ make Store do
   foul migrate -> Result<[String], String> = flattenError(@owner.migrate(within: 120_000))
 
   # Undoes the newest `count` migrations. Their names, newest first.
-  foul rollBack(count: Integer) -> Result<[String], String> = flattenError(@owner.rollBack(count, within: 120_000))
+  foul rollback(count: Integer) -> Result<[String], String> = flattenError(@owner.rollback(count, within: 120_000))
 end
 
 # Inside a transaction a statement is already in the owner's process, on the

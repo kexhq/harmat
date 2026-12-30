@@ -332,7 +332,7 @@ runs what the others send it, one statement at a time.
 
 ```kex
 let store = Harmat.Store.open(dsn, tables: tables, migrations: migrations).try
-store.migrate.try          # the names it ran; `store.rollBack(2)` undoes two
+store.migrate.try          # the names it ran; `store.rollback(2)` undoes two
 with Harmat.Connection = store do
   site.start(host, port)
 end
@@ -515,7 +515,7 @@ rewritten.)
 | `Harmat.Database` | the query builder: `select`, `insert`, `update`, `delete`, `within` |
 | `Harmat.Confined` | what `within` gives: statements that all carry a condition |
 | `Harmat.Connection` | the capability every statement is sent through; `transaction` for transactions |
-| `Harmat.Store` | a database many processes share: `open`, `migrate`, `rollBack` |
+| `Harmat.Store` | a database many processes share: `open`, `migrate`, `rollback` |
 | `Harmat.Logger`, `Harmat.Log` | told of every statement, timed; `Log.Console` prints them |
 | `Harmat.Table`, `Harmat.Column` | declaring tables and columns; `drift` |
 | `Harmat.Schema` | column handles and conditions |
