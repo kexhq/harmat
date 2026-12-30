@@ -27,25 +27,25 @@ serving Owner do
     Ok(())
   end
 
-  foul slot migrate -> [String] or! String = Harmat.Migration.migrate(@connection, @migrations)
+  foul slot migrate -> [String] or! String
+    = Harmat.Migration.migrate(@connection, @migrations)
 
-  foul slot rollback(count: Integer) -> [String] or! String do
-    Harmat.Migration.rollback(@connection, @migrations, count)
-  end
+  foul slot rollback(count: Integer) -> [String] or! String
+    = Harmat.Migration.rollback(@connection, @migrations, count)
 
-  foul slot execute(statement: Statement) -> Integer or! String = Harmat.Odbc.execute(@connection, statement)
+  foul slot execute(statement: Statement) -> Integer or! String
+    = Harmat.Odbc.execute(@connection, statement)
 
-  foul slot executeMany(statement: Statement) -> Integer or! String do
-    Harmat.Odbc.executeMany(@connection, statement)
-  end
+  foul slot executeMany(statement: Statement) -> Integer or! String
+    = Harmat.Odbc.executeMany(@connection, statement)
 
-  foul slot query(statement: Statement) -> [[String]] or! String = Harmat.Odbc.query(@connection, statement)
+  foul slot query(statement: Statement) -> [[String]] or! String
+    = Harmat.Odbc.query(@connection, statement)
 
   # Runs `work` as one transaction in this process, so nothing another
   # process sends is run until it is over.
-  foul slot transact(work: Block<Result<Any, String>>) -> Any or! String do
-    Harmat.Database.Direct { connection: @connection }.transaction(work)
-  end
+  foul slot transact(work: Block<Any or! String>) -> Any or! String
+    = Harmat.Database.Direct { connection: @connection }.transaction(work)
 end
 
 # An open database, usable from any process.
@@ -56,54 +56,60 @@ end
 # Opens the database an ODBC connection string names. Refused when the
 # migrations do not produce exactly `tables`, or do not form one history.
 #
+# @param dsn [String] the ODBC connection string
+# @param tables [[Definition]] every table the program declares
+# @param migrations [[Migration]] every migration, in any order
 # @param odbc [String] where script/setup-odbc.sh put an ODBC port program,
 #   for an Erlang packaged without one; ignored when nothing is there
-# @return [Result<Store, String>] the store; its migrations have not been run
-foul open(dsn: String, tables: [Definition], migrations: [Migration], odbc: String = "db/odbc") -> Result<Store, String> do
+# @return [Store or! String] the store; its migrations have not been run
+foul open(dsn: String, tables: [Definition], migrations: [Migration], odbc: String = "db/odbc") -> Store or! String do
   let drift = Harmat.Table.drift(tables, migrations)
   return Error("the tables and the migrations disagree: ${drift.join("; ")}") if !drift.empty?
   Harmat.Migration.head(migrations).try
 
   Harmat.Odbc.sideload(odbc)
   let owner = Process.spawn(Owner { migrations: migrations })
-  return flattenError(owner.connect(dsn, within: 30_000)).map { |_| Store { owner: owner } }
+  flattenError(owner.connect(dsn, within: 30_000)).try
+  return Ok(Store { owner: owner })
 end
 
 make Store do
   # Runs the migrations this database has not run. Their names, oldest first.
-  foul migrate -> Result<[String], String> = flattenError(@owner.migrate(within: 120_000))
+  foul migrate -> [String] or! String
+    = flattenError(@owner.migrate(within: 120_000))
 
   # Undoes the newest `count` migrations. Their names, newest first.
-  foul rollback(count: Integer) -> Result<[String], String> = flattenError(@owner.rollback(count, within: 120_000))
+  foul rollback(count: Integer) -> [String] or! String
+    = flattenError(@owner.rollback(count, within: 120_000))
 end
 
 # Inside a transaction a statement is already in the owner's process, on the
 # connection the transaction is open on. It runs there: the owner is busy
 # running the transaction, and a message to it would wait forever.
 make Store, implement: Harmat.Connection do
-  foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    match Harmat.Database.ongoing() do
-      Just(connection) => return Harmat.Odbc.executing(connection, statement)
-      None => return flattenError(@owner.execute(statement))
+  foul run(statement: Statement) -> Integer or! String do
+    match Harmat.Database.ongoing do
+      Just(connection) => Harmat.Odbc.executing(connection, statement)
+      None             => flattenError(@owner.execute(statement))
     end
   end
 
-  foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    match Harmat.Database.ongoing() do
-      Just(connection) => return Harmat.Odbc.executingMany(connection, statement)
-      None => return flattenError(@owner.executeMany(statement))
+  foul runMany(statement: Statement) -> Integer or! String do
+    match Harmat.Database.ongoing do
+      Just(connection) => Harmat.Odbc.executingMany(connection, statement)
+      None             => flattenError(@owner.executeMany(statement))
     end
   end
 
-  foul query(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
-    match Harmat.Database.ongoing() do
-      Just(connection) => return Harmat.Odbc.querying(connection, statement)
-      None => return flattenError(@owner.query(statement))
+  foul query(statement: Statement) -> [[String]] or! String do
+    match Harmat.Database.ongoing do
+      Just(connection) => Harmat.Odbc.querying(connection, statement)
+      None             => flattenError(@owner.query(statement))
     end
   end
 
-  foul transaction(work: Block<Result<Any, String>>) -> Result<Any, String> do
-    return work() if Harmat.Database.ongoing().set?
+  foul transaction(work: Block<Any or! String>) -> Any or! String do
+    return work() if Harmat.Database.ongoing.set?
     return flattenError(@owner.transact(work, within: 30_000))
   end
 end
@@ -111,11 +117,8 @@ end
 private do
   # A slot's result as a query's: the reason alone, whether the owner refused or
   # never replied.
-  let flattenError(result: A or! SlotError<String>) -> A or! String do
-    match result do
-      Ok(value) => Ok(value)
-      Error(SlotError.Refused(reason)) => Error(reason)
-      Error(SlotError.Failed(reason)) => Error("the database did not reply: ${reason}")
-    end
-  end
+  flattenError : A or! SlotError<String> -> A or! String
+  let flattenError(Ok(value))                        = Ok(value)
+  let flattenError(Error(SlotError.Refused(reason))) = Error(reason)
+  let flattenError(Error(SlotError.Failed(reason)))  = Error("the database did not reply: ${reason}")
 end
