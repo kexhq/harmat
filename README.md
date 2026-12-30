@@ -93,9 +93,6 @@ Conditions join with `||` and `&&`, `&&` binding tighter, as in SQL; several
 ```
 
 Both sides are always part of the condition: nothing is short-circuited.
-(A file that only gets its columns from a table's `textColumn` may need
-`using Harmat.Schema, only: [Cond]` for `||` to be the condition's —
-kexhq/kex#532.)
 
 ### What a table is for, and what it belongs to
 

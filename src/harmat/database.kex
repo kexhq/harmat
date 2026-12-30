@@ -685,13 +685,7 @@ make Select do
   # this module for how a field is filled), or as a selected value when
   # exactly one column was selected. `renamed` maps a record field to a
   # column of another name.
-  #
-  # (Two of each, not a `renamed` that defaults to `{}`: a method named like
-  # another, called from another module without its defaulted argument, is
-  # a call to a function that is not there — kexhq/kex#531.)
-  foul all(as: Type<T>) -> Result<[T], String> = this.all(as: as, renamed: {})
-
-  foul all(as: Type<T>, renamed: {String: String}) -> Result<[T], String> do
+  foul all(as: Type<T>, renamed: {String: String} = {}) -> Result<[T], String> do
     let kind = Type.of(as)
     if kind.record?
       return this.all.into { |rows| Harmat.Database.decodedAll(rows, as, renamed) }
@@ -703,9 +697,7 @@ make Select do
 
   # Runs the query for one row, as a record or selected value of type `as`:
   # the first, or `None`.
-  foul first(as: Type<T>) -> Result<T?, String> = this.first(as: as, renamed: {})
-
-  foul first(as: Type<T>, renamed: {String: String}) -> Result<T?, String> do
+  foul first(as: Type<T>, renamed: {String: String} = {}) -> Result<T?, String> do
     let kind = Type.of(as)
     if kind.record?
       return this.first.into { |row| Harmat.Database.optionally(row, as, renamed) }
