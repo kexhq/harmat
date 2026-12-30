@@ -4,6 +4,9 @@
 # list, and a request it refuses leaves everything as it was.
 #
 #   sh script/check-generator.sh
+#
+# TEY_GENERATE_FLAGS is passed on to `tey generate`: --unconfined where Tey has no
+# sandbox to run a plugin in, which is everywhere but macOS.
 set -eu
 
 harmat=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -43,7 +46,7 @@ let all -> [Migration] = [
 LISTING
 tey install --approve-plugins > "$work/out" 2>&1 || fail "the package does not install"
 
-generate() { tey generate harmat:migration --name "$1" --force > "$work/out" 2>&1 < /dev/null; }
+generate() { tey generate harmat:migration --name "$1" --force ${TEY_GENERATE_FLAGS:-} > "$work/out" 2>&1 < /dev/null; }
 
 generate add_names || fail "the generator failed"
 grep -q "follows: :create_users do" db/migrate/N0002_add_names.kex || fail "the migration does not follow the newest one"

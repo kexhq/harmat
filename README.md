@@ -486,7 +486,8 @@ tey generate harmat:migration --name add_avatars --force
 writes `db/migrate/N0006_add_avatars.kex` — numbered after the last,
 following the current head — and adds it to the list in
 `db/migrations.kex`. (`--force`, because that list already exists and is
-rewritten.)
+rewritten.) On Linux add `--unconfined`: Tey runs plugins in a sandbox, and has
+one only on macOS.
 
 ## What it does not do
 

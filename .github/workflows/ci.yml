@@ -57,6 +57,8 @@ jobs:
         run: sh script/check-precompiled-queries.sh
 
       - name: The migration generator
+        env:
+          TEY_GENERATE_FLAGS: --unconfined
         run: sh script/check-generator.sh
 
   postgres:
