@@ -327,31 +327,22 @@ Outside any `with` there is no database, and a query answers
 
 `Direct` is for code running in the process that opened the connection. An
 ODBC connection answers only that process, so an application that serves
-many processes installs a record of its own that asks the owner instead:
+many processes opens a `Harmat.Store`: a process that owns the connection and
+runs what the others send it, one statement at a time.
 
 ```kex
-record StoreConnection do
-  store : Server<Store>
-end
-
-make StoreConnection, implement: Harmat.Connection do
-  foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    …   # INSERT, UPDATE, DELETE: the number of rows changed
-  end
-
-  foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    …   # one statement with a list of values for each placeholder
-  end
-
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
-    …   # SELECT: the rows, each as its cells in column order
-  end
-
-  foul transaction(work: Block<Result<Any, String>>) -> Result<Any, String> do
-    …   # the owner runs `work` as one transaction (see Transactions)
-  end
+let store = Harmat.Store.open(dsn, tables: tables, migrations: migrations).try
+store.migrate.try          # the names it ran; `store.rollBack(2)` undoes two
+with Harmat.Connection = store do
+  site.start(host, port)
 end
 ```
+
+`open` refuses when the migrations do not make exactly `tables`. `odbc:`
+names the directory `script/setup-odbc.sh` built into, `db/odbc` unless given.
+
+A connection of another kind implements `Harmat.Connection` itself: `run`,
+`runMany`, `ask` and `transaction`, as src/harmat/store.kex does.
 
 Three things follow from it being a capability:
 
@@ -388,8 +379,8 @@ rolls back at the end; the logger shows `BEGIN`, and `COMMIT` or
 A transaction belongs to the process running it, not to a capability: a
 block uses the `Harmat.Connection` in force where it was *written*, so its
 statements cannot be redirected by installing another connection around
-it. A connection that asks an owning process — like `StoreConnection`
-above — implements `transaction` by sending the owner the whole block, which
+it. A connection that asks an owning process — like
+`Harmat.Store` — implements `transaction` by sending the owner the whole block, which
 runs it with `Direct { connection }.transaction(work)`; inside, its own `run`
 and `ask` see `Harmat.Database.ongoing()` and run on that connection
 directly instead of asking the owner, which is busy with the transaction.
@@ -524,6 +515,7 @@ rewritten.)
 | `Harmat.Database` | the query builder: `select`, `insert`, `update`, `delete`, `within` |
 | `Harmat.Confined` | what `within` gives: statements that all carry a condition |
 | `Harmat.Connection` | the capability every statement is sent through; `transaction` for transactions |
+| `Harmat.Store` | a database many processes share: `open`, `migrate`, `rollBack` |
 | `Harmat.Logger`, `Harmat.Log` | told of every statement, timed; `Log.Console` prints them |
 | `Harmat.Table`, `Harmat.Column` | declaring tables and columns; `drift` |
 | `Harmat.Schema` | column handles and conditions |
