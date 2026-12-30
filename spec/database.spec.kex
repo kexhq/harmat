@@ -67,7 +67,7 @@ make Echoing, implement: Harmat.Connection do
     return Ok(counted.or(0))
   end
 
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
+  foul query(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
     return Error("${statement.statement} [${statement.params.map { |value| "${value}" }.join(", ")}]")
   end
 

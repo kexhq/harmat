@@ -79,7 +79,7 @@ end
 
 # Inside a transaction a statement is already in the owner's process, on the
 # connection the transaction is open on. It runs there: the owner is busy
-# running the transaction, and asking it would wait forever.
+# running the transaction, and a message to it would wait forever.
 make Store, implement: Harmat.Connection do
   foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
     match Harmat.Database.ongoing() do
@@ -95,7 +95,7 @@ make Store, implement: Harmat.Connection do
     end
   end
 
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
+  foul query(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
     match Harmat.Database.ongoing() do
       Just(connection) => return Harmat.Odbc.querying(connection, statement)
       None => return flattenError(@owner.query(statement))

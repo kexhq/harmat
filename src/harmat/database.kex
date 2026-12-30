@@ -71,7 +71,7 @@ using Harmat.Column, only: [Column, Storage, Characters, Flag, named, snaked]
 # An open connection as `Harmat.Connection`, for code that runs in the
 # process that owns it. (An ODBC connection works only in the process that
 # opened it: an application serving many processes installs something that
-# asks the owner instead.)
+# sends statements to the owner instead.)
 record Direct do
   connection : Any
 end
@@ -87,7 +87,7 @@ make Direct, implement: Harmat.Connection do
     return Harmat.Odbc.executeMany(@connection, statement)
   end
 
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
+  foul query(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
     return Harmat.Odbc.querying(@connection, statement) if Harmat.Database.ongoing().set?
     return Harmat.Odbc.query(@connection, statement)
   end
@@ -112,7 +112,7 @@ end
 # A transaction is the process's, not a capability's: a block uses the
 # `Harmat.Connection` in force where it was written, so the statements of
 # `work` cannot be pointed at another connection by installing one around
-# it. Whatever runs them asks this instead, and leaves the transaction open.
+# it. Whatever runs them checks this instead, and leaves the transaction open.
 ongoing : Any?
 foul ongoing do
   let held : Any = BEAM.erlang.get(:harmat_transaction)
@@ -193,7 +193,7 @@ end
 
 # --- The cache --------------------------------------------------------------
 
-# Runs `work` with each query in it sent once: asked again, with the same
+# Runs `work` with each query in it sent once: sent again, with the same
 # SQL and the same values, it returns the rows it had the first
 # time. Any insert, update, delete or transaction empties the cache, so
 # nothing read after a change is from before it. The cache is the process's
@@ -225,7 +225,7 @@ foul caching? = BEAM.erlang.get(:harmat_cache) != :undefined
 
 # --- The tally --------------------------------------------------------------
 
-# What a process has asked of the database: how many statements it sent,
+# What a process has sent to the database: how many statements it sent,
 # how many queries came from the cache instead, and how long the database
 # took, in microseconds. One taken before some work and one after say what
 # the work cost:
@@ -240,7 +240,7 @@ record Tally do
 end
 
 make Tally do
-  # What was asked between `earlier` and this one.
+  # What was sent between `earlier` and this one.
   let since(earlier: Tally) -> Tally = Tally {
     sent: @sent - earlier.sent,
     cached: @cached - earlier.cached,
@@ -248,7 +248,7 @@ make Tally do
   }
 end
 
-# Everything this process has asked so far.
+# Everything this process has sent so far.
 tally : Tally
 foul tally do
   let held : Any = BEAM.erlang.get(:harmat_tally)
@@ -676,7 +676,7 @@ make Select do
       Error(reason) => return Error(reason)
       Ok(built) => do
         let names = @columns.empty? then @source.map { |source| source.names }.or([]) else @columns
-        return asked(built).map { |rows| rows.map { |cells| keyed(names, cells) } }
+        return fetch(built).map { |rows| rows.map { |cells| keyed(names, cells) } }
       end
     end
   end
@@ -725,7 +725,7 @@ make Select do
   foul count -> Result<Integer, String> do
     match @builtCount do
       Error(reason) => return Error(reason)
-      Ok(built) => return asked(built).map { |rows| whole(rows.first.or([]).first.or("0")) }
+      Ok(built) => return fetch(built).map { |rows| whole(rows.first.or([]).first.or("0")) }
     end
   end
 
@@ -737,7 +737,7 @@ make Select do
       None => return Error("select() was not given a table: add .from(table)")
       Just(source) => do
         let built = Harmat.Odbc.counting(source.table, [named(column)], @confines + @conditions)
-        let counted : Result<[[String]], String> = asked(built)
+        let counted : Result<[[String]], String> = fetch(built)
         return counted.map { |rows|
           rows.reduce({}) { |tallies, cells|
             let value = cells.first.or("")
@@ -853,7 +853,7 @@ private do
 
   # A SELECT, run and timed, and told to the logger (`Harmat.Logger`) —
   # or taken from the cache, and told as that.
-  foul asked(statement: Statement) -> Result<[[String]], String> do
+  foul fetch(statement: Statement) -> Result<[[String]], String> do
     match lookup(statement) do
       Just(found) => do
         count(0, 1, 0)
@@ -863,7 +863,7 @@ private do
       None => ()
     end
     let started = DateTime.epochNanos()
-    let rows = Harmat.Connection.ask(statement)
+    let rows = Harmat.Connection.query(statement)
     let outcome = match rows do
       Ok(found) => counted(found)
       Error(reason) => "failed: ${reason}"

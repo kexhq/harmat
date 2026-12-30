@@ -342,14 +342,14 @@ end
 names the directory `script/setup-odbc.sh` built into, `db/odbc` unless given.
 
 A connection of another kind implements `Harmat.Connection` itself: `run`,
-`runMany`, `ask` and `transaction`, as src/harmat/store.kex does.
+`runMany`, `query` and `transaction`, as src/harmat/store.kex does.
 
 Three things follow from it being a capability:
 
 - A replacement reaches the processes spawned inside the region, and the
   blocks and function references *written* inside it. Routes that name their
   actions have to be built inside the `with`, not only served there.
-- Reads and writes are separate members, so a record can send `ask` to a
+- Reads and writes are separate members, so a record can send `query` to a
   replica and `run` to a primary without a query changing.
 - A spec installs a record that notes statements instead of running them. A
   stand-in needs at least one field: a record with none cannot be asked a
@@ -379,11 +379,11 @@ rolls back at the end; the logger shows `BEGIN`, and `COMMIT` or
 A transaction belongs to the process running it, not to a capability: a
 block uses the `Harmat.Connection` in force where it was *written*, so its
 statements cannot be redirected by installing another connection around
-it. A connection that asks an owning process — like
+it. A connection that sends to an owning process — like
 `Harmat.Store` — implements `transaction` by sending the owner the whole block, which
 runs it with `Direct { connection }.transaction(work)`; inside, its own `run`
-and `ask` see `Harmat.Database.ongoing()` and run on that connection
-directly instead of asking the owner, which is busy with the transaction.
+and `query` see `Harmat.Database.ongoing()` and run on that connection
+directly instead of going through the owner, which is busy with the transaction.
 
 ## Migrations
 
