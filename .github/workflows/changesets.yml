@@ -16,4 +16,6 @@ jobs:
   changesets:
     uses: kexhq/changesets/.github/workflows/package.yml@main
     with:
+      # Approves the plugins in package.kex, because nobody can answer Tey here.
+      install-options: --approve-plugins
       version-files: README.md
