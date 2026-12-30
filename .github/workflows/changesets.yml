@@ -1,0 +1,19 @@
+name: Changesets
+
+# Opens the release pull request when there are new changesets, publishes the
+# release when that is merged, and reminds of a missing changeset. Runs after CI.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+jobs:
+  changesets:
+    uses: kexhq/changesets/.github/workflows/package.yml@main
+    with:
+      also: README.md
