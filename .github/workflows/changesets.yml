@@ -16,4 +16,4 @@ jobs:
   changesets:
     uses: kexhq/changesets/.github/workflows/package.yml@main
     with:
-      also: README.md
+      version-files: README.md
