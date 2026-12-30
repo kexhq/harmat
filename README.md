@@ -163,7 +163,7 @@ Database.select().from(users)
   .orderBy([:email], descending: [:credit])
   .all
 
-# Writes answer with the number of rows they changed.
+# Writes return the number of rows they changed.
 Database.insert(users).values({id: id, email: address, credit: 5}).run
 Database.update(users).set({credit: 6}).where(email == address).run
 Database.delete(users).where(email == address).run
@@ -186,7 +186,7 @@ end
   users (0.4ms)  SELECT id, email FROM users WHERE email = ?  ["ada@example.com"]  1 row
 ```
 
-| Finished with | Answers |
+| Finished with | Returns |
 | --- | --- |
 | `all` | `Result<[{String: String}], String>` |
 | `first` | `Result<{String: String}?, String>` |
@@ -226,7 +226,7 @@ individually to preserve the usual stop-at-first-failure behavior; wrap it in
 
 ### Records instead of rows
 
-A query answers with records when it is given their type:
+A query returns records when it is given their type:
 
 ```kex
 Database.select().from(users).by({owner: "ada"}).all(as: User)   # Result<[User], String>
@@ -322,43 +322,34 @@ with Harmat.Connection = Harmat.Database.Direct { connection: connection } do
 end
 ```
 
-Outside any `with` there is no database, and a query answers
+Outside any `with` there is no database, and a query returns
 `Error("no database connected")`.
 
 `Direct` is for code running in the process that opened the connection. An
-ODBC connection answers only that process, so an application that serves
-many processes installs a record of its own that asks the owner instead:
+ODBC connection works only in that process, so an application that serves
+many processes opens a `Harmat.Store`: a process that owns the connection and
+runs what the others send it, one statement at a time.
 
 ```kex
-record StoreConnection do
-  store : Server<Store>
-end
-
-make StoreConnection, implement: Harmat.Connection do
-  foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    …   # INSERT, UPDATE, DELETE: the number of rows changed
-  end
-
-  foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
-    …   # one statement with a list of values for each placeholder
-  end
-
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
-    …   # SELECT: the rows, each as its cells in column order
-  end
-
-  foul transaction(work: Block<Result<Any, String>>) -> Result<Any, String> do
-    …   # the owner runs `work` as one transaction (see Transactions)
-  end
+let store = Harmat.Store.open(dsn, tables: tables, migrations: migrations).try
+store.migrate.try          # the names it ran; `store.rollback(2)` undoes two
+with Harmat.Connection = store do
+  site.start(host, port)
 end
 ```
+
+`open` refuses when the migrations do not make exactly `tables`. `odbc:`
+names the directory `script/setup-odbc.sh` built into, `db/odbc` unless given.
+
+A connection of another kind implements `Harmat.Connection` itself: `run`,
+`runMany`, `query` and `transaction`, as src/harmat/store.kex does.
 
 Three things follow from it being a capability:
 
 - A replacement reaches the processes spawned inside the region, and the
   blocks and function references *written* inside it. Routes that name their
   actions have to be built inside the `with`, not only served there.
-- Reads and writes are separate members, so a record can send `ask` to a
+- Reads and writes are separate members, so a record can send `query` to a
   replica and `run` to a primary without a query changing.
 - A spec installs a record that notes statements instead of running them. A
   stand-in needs at least one field: a record with none cannot be asked a
@@ -367,7 +358,7 @@ Three things follow from it being a capability:
 ### Transactions
 
 `Database.transaction` runs a block as one transaction: what it does is
-kept when it answers `Ok`, and undone when it answers `Error` — so a `.try`
+kept when it returns `Ok`, and undone when it returns `Error` — so a `.try`
 that fails part-way undoes everything before it. Begun inside another, it
 joins that one.
 
@@ -388,11 +379,11 @@ rolls back at the end; the logger shows `BEGIN`, and `COMMIT` or
 A transaction belongs to the process running it, not to a capability: a
 block uses the `Harmat.Connection` in force where it was *written*, so its
 statements cannot be redirected by installing another connection around
-it. A connection that asks an owning process — like `StoreConnection`
-above — implements `transaction` by sending the owner the whole block, which
+it. A connection that sends to an owning process — like
+`Harmat.Store` — implements `transaction` by sending the owner the whole block, which
 runs it with `Direct { connection }.transaction(work)`; inside, its own `run`
-and `ask` see `Harmat.Database.ongoing()` and run on that connection
-directly instead of asking the owner, which is busy with the transaction.
+and `query` see `Harmat.Database.ongoing()` and run on that connection
+directly instead of going through the owner, which is busy with the transaction.
 
 ## Migrations
 
@@ -469,7 +460,7 @@ Harmat.Migration.rollback(connection, migrations, 2)   # the newest two, undone
 ```
 
 Both take an open `Harmat.Odbc` connection and every migration of the
-application, in any order, and answer `Result<[String], String>`.
+application, in any order, and return `Result<[String], String>`.
 
 Nobody writes a "down": `rollback` works out the opposite of each operation
 and runs them last to first. Every migration it is about to undo is checked
@@ -487,7 +478,7 @@ for reversibility before the first is touched.
 `Harmat.Table.drift(tables, migrations)` replays the migration history into
 the tables it produces and lists every way they differ from the ones
 declared: a column declared but never migrated, a default changed in one
-place only. An application that refuses to start on a non-empty answer
+place only. An application that refuses to start on a non-empty result
 finds out at boot, not from an SQL error on a later request.
 
 ### A generator for the next one
@@ -524,6 +515,7 @@ rewritten.)
 | `Harmat.Database` | the query builder: `select`, `insert`, `update`, `delete`, `within` |
 | `Harmat.Confined` | what `within` gives: statements that all carry a condition |
 | `Harmat.Connection` | the capability every statement is sent through; `transaction` for transactions |
+| `Harmat.Store` | a database many processes share: `open`, `migrate`, `rollback` |
 | `Harmat.Logger`, `Harmat.Log` | told of every statement, timed; `Log.Console` prints them |
 | `Harmat.Table`, `Harmat.Column` | declaring tables and columns; `drift` |
 | `Harmat.Schema` | column handles and conditions |

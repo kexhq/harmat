@@ -1,0 +1,46 @@
+using Harmat.Database, as: Database
+using Harmat.Migration, as: Migration
+using Harmat.Migration, only: [createTable]
+
+# On a SQLite database in memory; script/setup-odbc.sh and HARMAT_SPEC_DRIVER as
+# for spec/database.spec.kex.
+describe("Harmat.Store") do
+  let notes = Harmat.Table.define :notes do |t|
+    t.text(:id, primaryKey: true)
+    t.text(:body)
+  end
+  let first = Migration.define :create_notes do
+    createTable(:notes) do |t|
+      t.text(:id, primaryKey: true)
+      t.text(:body)
+    end
+  end
+
+  it("refuses tables the migrations do not make, before connecting") do
+    match Harmat.Store.open("Driver=none", tables: [notes], migrations: []) do
+      Error(reason) => Assert.truthy(reason.contains?("disagree"))
+      Ok(_)         => assert(false, "opened")
+    end
+  end
+
+  it("is one database for every process, and keeps a transaction whole") do
+    let driver = ENV.get("HARMAT_SPEC_DRIVER").or("/opt/homebrew/lib/libsqlite3odbc.dylib")
+    let dsn = "Driver=${driver};Database=:memory:"
+    let store = Harmat.Store.open(dsn, tables: [notes], migrations: [first], odbc: ".odbc").try
+    Assert.equal(store.migrate, Ok(["create_notes"]))
+    Assert.equal(store.migrate, Ok([]))
+    with Harmat.Connection = store do
+      let writers = (1..5).map do |n|
+        Task.start { Database.insert(notes).values({ id: "n${n}", body: "from a task" }).run }
+      end
+      writers.each { |writer| Assert.equal(writer.await, Ok(Ok(1))) }
+      let undone = Database.transaction do
+        Database.insert(notes).values({ id: "n6", body: "undone" }).run.try
+        Error("changed our mind")
+      end
+      Assert.truthy(undone.error?)
+      Assert.equal(Database.select().from(notes).count, Ok(5))
+    end
+    Assert.equal(store.rollback(1), Ok(["create_notes"]))
+  end
+end

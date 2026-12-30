@@ -341,7 +341,7 @@ end
 # The names in a database's ledger, creating the ledger when it is missing.
 #
 # Whether it is missing is found by reading it, not with CREATE TABLE IF NOT
-# EXISTS: PostgreSQL answers that with a notice when the table is there, and
+# EXISTS: PostgreSQL replies with a notice when the table is there, and
 # over ODBC a notice arrives as an error.
 recorded : Any -> Result<[String], String>
 foul recorded(connection) do

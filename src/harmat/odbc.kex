@@ -59,18 +59,18 @@ let detect(dsn) do
 end
 
 # Which database a connection opens. Connections from `connect` carry the
-# answer with them; anything else reads as SQLite.
+# reply with them; anything else reads as SQLite.
 dialect : Any -> Dialect
 let dialect((_, "postgres")) = PostgreSQL
 let dialect(_) = SQLite
 
 # What `odbc` reports when a bound UPDATE or DELETE matched no row: the driver
-# answers SQL_NO_DATA, which `odbcserver` turns into an error with no
+# returns SQL_NO_DATA, which `odbcserver` turns into an error with no
 # diagnostics rather than `{updated, 0}`.
 let NOTHING_CHANGED = "No SQL-driver information available."
 
 # Opens the connection. The calling process owns it: Erlang's `odbc` only
-# answers the process that connected, so a `serving` process that keeps a
+# works only in the process that connected, so a `serving` process that keeps a
 # connection has to open it from one of its own slots.
 #
 # The driver does not commit by itself: `execute` and `query` each commit

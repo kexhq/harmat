@@ -23,7 +23,7 @@
 #   end
 #
 # The everyday ones have a shorter spelling — each still exactly one query,
-# finished and sent where it is written, answering rows and never anything
+# finished and sent where it is written, returning rows and never anything
 # that queries again later:
 #
 #   Database.all(users)                       # every row
@@ -35,7 +35,7 @@
 #   Database.exists?(users, {email: email})               # whether any row has these
 #   Database.belongingTo(posts, users, ids)   # the posts of each of these users
 #
-# Any query can answer with records instead of rows, of the type it is
+# Any query can return records instead of rows, of the type it is
 # given — `.all(as: User)`, `.first(as: User)` — and be narrowed by a map
 # of column to value as well as by conditions:
 #
@@ -69,9 +69,9 @@ using Harmat.Table, only: [Definition]
 using Harmat.Column, only: [Column, Storage, Characters, Flag, named, snaked]
 
 # An open connection as `Harmat.Connection`, for code that runs in the
-# process that owns it. (An ODBC connection answers only the process that
+# process that owns it. (An ODBC connection works only in the process that
 # opened it: an application serving many processes installs something that
-# asks the owner instead.)
+# sends statements to the owner instead.)
 record Direct do
   connection : Any
 end
@@ -87,7 +87,7 @@ make Direct, implement: Harmat.Connection do
     return Harmat.Odbc.executeMany(@connection, statement)
   end
 
-  foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
+  foul query(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
     return Harmat.Odbc.querying(@connection, statement) if Harmat.Database.ongoing().set?
     return Harmat.Odbc.query(@connection, statement)
   end
@@ -112,7 +112,7 @@ end
 # A transaction is the process's, not a capability's: a block uses the
 # `Harmat.Connection` in force where it was written, so the statements of
 # `work` cannot be pointed at another connection by installing one around
-# it. Whatever runs them asks this instead, and leaves the transaction open.
+# it. Whatever runs them checks this instead, and leaves the transaction open.
 ongoing : Any?
 foul ongoing do
   let held : Any = BEAM.erlang.get(:harmat_transaction)
@@ -170,9 +170,9 @@ end
 
 # --- Transactions -----------------------------------------------------------
 
-# Runs `work` as one transaction: what it does is kept when it answers `Ok`,
-# and undone when it answers `Error` — so `.try` inside it undoes everything
-# before the failure. Its answer is `work`'s. Begun inside another, it joins
+# Runs `work` as one transaction: what it does is kept when it returns `Ok`,
+# and undone when it returns `Error` — so `.try` inside it undoes everything
+# before the failure. Its result is `work`'s. Begun inside another, it joins
 # that one.
 #
 #   Database.transaction do
@@ -193,8 +193,8 @@ end
 
 # --- The cache --------------------------------------------------------------
 
-# Runs `work` with each query in it sent once: asked again, with the same
-# SQL and the same values, it is answered with the rows it had the first
+# Runs `work` with each query in it sent once: sent again, with the same
+# SQL and the same values, it returns the rows it had the first
 # time. Any insert, update, delete or transaction empties the cache, so
 # nothing read after a change is from before it. The cache is the process's
 # and lasts as long as `work`: a request, or one event of a live page —
@@ -207,7 +207,7 @@ foul cache(work: Block<T>) -> T do
   return work() if caching?()
 
   BEAM.erlang.put(:harmat_cache, {})
-  let answer = trying do
+  let result = trying do
     work()
   rescue
     reason => do
@@ -216,7 +216,7 @@ foul cache(work: Block<T>) -> T do
     end
   end
   BEAM.erlang.erase(:harmat_cache)
-  return answer
+  return result
 end
 
 # Whether this process is inside `cache`.
@@ -225,8 +225,8 @@ foul caching? = BEAM.erlang.get(:harmat_cache) != :undefined
 
 # --- The tally --------------------------------------------------------------
 
-# What a process has asked of the database: how many statements it sent,
-# how many queries the cache answered instead, and how long the database
+# What a process has sent to the database: how many statements it sent,
+# how many queries came from the cache instead, and how long the database
 # took, in microseconds. One taken before some work and one after say what
 # the work cost:
 #
@@ -240,7 +240,7 @@ record Tally do
 end
 
 make Tally do
-  # What was asked between `earlier` and this one.
+  # What was sent between `earlier` and this one.
   let since(earlier: Tally) -> Tally = Tally {
     sent: @sent - earlier.sent,
     cached: @cached - earlier.cached,
@@ -248,7 +248,7 @@ make Tally do
   }
 end
 
-# Everything this process has asked so far.
+# Everything this process has sent so far.
 tally : Tally
 foul tally do
   let held : Any = BEAM.erlang.get(:harmat_tally)
@@ -676,7 +676,7 @@ make Select do
       Error(reason) => return Error(reason)
       Ok(built) => do
         let names = @columns.empty? then @source.map { |source| source.names }.or([]) else @columns
-        return asked(built).map { |rows| rows.map { |cells| keyed(names, cells) } }
+        return fetch(built).map { |rows| rows.map { |cells| keyed(names, cells) } }
       end
     end
   end
@@ -725,7 +725,7 @@ make Select do
   foul count -> Result<Integer, String> do
     match @builtCount do
       Error(reason) => return Error(reason)
-      Ok(built) => return asked(built).map { |rows| whole(rows.first.or([]).first.or("0")) }
+      Ok(built) => return fetch(built).map { |rows| whole(rows.first.or([]).first.or("0")) }
     end
   end
 
@@ -737,7 +737,7 @@ make Select do
       None => return Error("select() was not given a table: add .from(table)")
       Just(source) => do
         let built = Harmat.Odbc.counting(source.table, [named(column)], @confines + @conditions)
-        let counted : Result<[[String]], String> = asked(built)
+        let counted : Result<[[String]], String> = fetch(built)
         return counted.map { |rows|
           rows.reduce({}) { |tallies, cells|
             let value = cells.first.or("")
@@ -852,8 +852,8 @@ private do
   end
 
   # A SELECT, run and timed, and told to the logger (`Harmat.Logger`) —
-  # or answered from the cache, and told as that.
-  foul asked(statement: Statement) -> Result<[[String]], String> do
+  # or taken from the cache, and told as that.
+  foul fetch(statement: Statement) -> Result<[[String]], String> do
     match lookup(statement) do
       Just(found) => do
         count(0, 1, 0)
@@ -863,7 +863,7 @@ private do
       None => ()
     end
     let started = DateTime.epochNanos()
-    let rows = Harmat.Connection.ask(statement)
+    let rows = Harmat.Connection.query(statement)
     let outcome = match rows do
       Ok(found) => counted(found)
       Error(reason) => "failed: ${reason}"
