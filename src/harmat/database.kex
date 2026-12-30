@@ -46,10 +46,9 @@
 # a number, a flag ("TRUE", "true", "t", "1" or "yes"), an option ("" is
 # `None`), a list of text (separated by commas), or a constructor of a sum
 # type (`GroupChat` from "group_chat"). A field whose type is an alias is
-# read as text: Kex does not tell what an alias stands for at run time
-# (kexhq/kex#530). A field with no column of its name, or whose column holds
-# what its type cannot read, takes its declared default, and a record with
-# a required field left unfilled is an error. `renamed` maps a field to a
+# read as what the alias stands for. A field with no column of its name, or
+# whose column holds what its type cannot read, takes its declared default,
+# and a record with a required field left unfilled is an error. `renamed` maps a field to a
 # column of another name. A constructor written with `values`, `set` or
 # `by` is stored by that same name.
 #

@@ -80,7 +80,7 @@ let source(number, name, head) do
     "  #   t.text(:name, default: \"\")",
     "  #   t.bigint(:count, default: 0)",
     "  # end",
-    "  # addColumn(:things) do |t| t.text(:note, default: :null, nullable: true) end",
+    "  # addColumn(:things) { |t| t.text(:note, default: :null, nullable: true) }",
     "  # addIndex(:things, [:name], unique: true)",
     "end",
     ""

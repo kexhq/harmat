@@ -5,7 +5,7 @@ Kex, queries built in the way Drizzle writes them, and migrations that are
 data — ordered by what follows what, and rolled back without anybody writing
 a "down".
 
-```kex
+```ruby
 using Harmat.Database, as: Database
 
 Database.select([:id, :email])
@@ -25,8 +25,8 @@ both.
 
 In your package's `package.kex`:
 
-```kex
-tey("harmat", git: "https://github.com/kexhq/harmat", branch: "main")
+```ruby
+tey("harmat", git: "https://github.com/kexhq/harmat", tag: "v0.5.1")
 ```
 
 then `tey install`. Harmat needs Kex 0.4.0 or newer, and at run time
@@ -36,7 +36,7 @@ unixODBC with a driver for your database (see [Connecting](#connecting)).
 
 A table is declared once, with the words a migration uses for its columns:
 
-```kex
+```ruby
 using Harmat.Table, as: Table
 
 let users = Table.define :users do |t|
@@ -69,7 +69,7 @@ SQLite spelling); everything else is the same SQL on both.
 
 Columns are reached as typed handles, which is what conditions are asked of:
 
-```kex
+```ruby
 let email = users.textColumn(:email)     # compares to a String
 let owner = users.textColumn(:owner)
 let credit = users.wholeColumn(:credit)  # compares to an Integer
@@ -87,7 +87,7 @@ type. Comparing two columns is record equality, as it would be without them.
 Conditions join with `||` and `&&`, `&&` binding tighter, as in SQL; several
 `where`s all have to hold:
 
-```kex
+```ruby
 .where(owner == "ada" || credit > 100)
 .where(owner == "ada" || owner == "bob" && credit > 5)
 ```
@@ -101,7 +101,7 @@ that refers to another table, and a `hasMany` names the rows of another
 table that refer to this one. They are descriptions: `belongsTo` is a plain
 text column to the database, and `hasMany` is not a column at all.
 
-```kex
+```ruby
 let members = Table.define :team_members, doc: "Who is in which team" do |t|
   t.text(:id, primaryKey: true)
   t.belongsTo(:team, :teams)
@@ -135,7 +135,7 @@ column is, and that each `hasMany` matches exactly one of them.
 `using Harmat.Database, as: Database`, and start from the module. Nothing is
 sent until a query is finished with `all`, `first` or `run`.
 
-```kex
+```ruby
 # Rows: each a map from column name to text.
 Database.select().from(users).all
 Database.select([:id, :email]).from(users).orderBy([:email]).limit(10).all
@@ -173,7 +173,7 @@ how long it took, the SQL highlighted by kind, the values (anything that
 looks like a password hash or a token's digest as `[FILTERED]`) and what
 came of it.
 
-```kex
+```ruby
 with Harmat.Logger = Harmat.Log.Console { shown?: development } do
   site.start(host, port)
 end
@@ -198,7 +198,7 @@ not declare is an error from Harmat rather than one from the database.
 Each of these is still exactly one query, sent where it is written, and
 never something that queries again later:
 
-```kex
+```ruby
 Database.all(users)                                     # every row
 Database.find(users, "u1")                              # the row with this primary key, or None
 Database.findBy(users, {email: address})                # the first row with these values
@@ -225,7 +225,7 @@ individually to preserve the usual stop-at-first-failure behavior; wrap it in
 
 A query returns records when it is given their type:
 
-```kex
+```ruby
 Database.select().from(users).by({owner: "ada"}).all(as: User)   # Result<[User], String>
 Database.select().from(users).where(email == address).first(as: User)
 Database.all(users, as: User)
@@ -238,13 +238,12 @@ A field is filled from the column of its name in snake case — `ownerId` from
 `owner_id`, `admin?` from `admin` — read as its type: text, a number, a flag
 (`TRUE`, `true`, `t`, `1` or `yes`), an option (`""` is `None`), a list of text
 separated by commas, or a constructor of a sum type (`GroupChat` from
-`group_chat`). A field whose type is an alias is read as text, since Kex
-does not yet say what an alias stands for (kexhq/kex#530). What a row does
-not say, or cannot, the field's declared default stands for, and a required
-field left unfilled is an error; `renamed:` maps a field to a column of
-another name. `record` goes the other way: each field into the column of its
-name, where the table has one, and `extra:` for the rest. A constructor
-written anywhere — `values`, `set`, `by` — is stored by that same snake-case
+`group_chat`). A field whose type is an alias is read as what the alias
+stands for. What a row does not say, or cannot, the field's declared default
+stands for, and a required field left unfilled is an error; `renamed:` maps a
+field to a column of another name. `record` goes the other way: each field into
+the column of its name, where the table has one, and `extra:` for the rest. A
+constructor written anywhere — `values`, `set`, `by` — is stored by that same snake-case
 name, and `Harmat.Column.choices(Type.of(Kind))` lists them for a column's
 `oneOf:`, so the CHECK follows the type.
 
@@ -257,7 +256,7 @@ knows them at run time, say what to read.
 reads, updates and deletes alike. What is confined to one owner cannot reach
 another's rows, whatever the query built on it goes on to say:
 
-```kex
+```ruby
 let hers = Database.within(owner == "ada")
 hers.update(users).set({credit: 1}).where(email == address).run
 # UPDATE users SET credit = CAST(? AS BIGINT) WHERE owner = ? AND email = ?
@@ -270,7 +269,7 @@ checked when the program is built — it has to start with a statement
 keyword, with its parentheses and quotes balanced — and a `${}` hole in a
 `sql$` literal becomes a bound parameter, never text:
 
-```kex
+```ruby
 using Harmat.Sql, only: [sql]
 
 sql`SELECT name FROM users WHERE id = ?`
@@ -282,7 +281,7 @@ sql$`UPDATE users SET age = ${age} WHERE id = ${id}`
 Harmat reaches a database through Erlang's `odbc`, and a connection is an
 ODBC connection string and nothing else:
 
-```kex
+```ruby
 Harmat.Odbc.connect("Driver=/opt/homebrew/lib/libsqlite3odbc.dylib;Database=db/development.sqlite3")
 Harmat.Odbc.connect("Driver={PostgreSQL Unicode};Server=db;Port=5432;Database=app;Uid=app;Pwd=…")
 ```
@@ -313,7 +312,7 @@ A query names no database and none is handed around. Everything a builder
 sends goes through `Harmat.Connection`, which an application installs for
 the region of code that serves:
 
-```kex
+```ruby
 with Harmat.Connection = Harmat.Database.Direct { connection: connection } do
   Database.select().from(users).all
 end
@@ -327,7 +326,7 @@ ODBC connection works only in that process, so an application that serves
 many processes opens a `Harmat.Store`: a process that owns the connection and
 runs what the others send it, one statement at a time.
 
-```kex
+```ruby
 let store = Harmat.Store.open(dsn, tables: tables, migrations: migrations).try
 store.migrate.try          # the names it ran; `store.rollback(2)` undoes two
 with Harmat.Connection = store do
@@ -348,9 +347,7 @@ Three things follow from it being a capability:
   actions have to be built inside the `with`, not only served there.
 - Reads and writes are separate members, so a record can send `query` to a
   replica and `run` to a primary without a query changing.
-- A spec installs a record that notes statements instead of running them. A
-  stand-in needs at least one field: a record with none cannot be asked a
-  method.
+- A spec installs a record that notes statements instead of running them.
 
 ### Transactions
 
@@ -359,7 +356,7 @@ kept when it returns `Ok`, and undone when it returns `Error` — so a `.try`
 that fails part-way undoes everything before it. Begun inside another, it
 joins that one.
 
-```kex
+```ruby
 let made : Result<Organization, String> = Database.transaction do
   let organization = Organizations.chartered(name, slug, owner).try
   Memberships.enlisted(organization.id, owner).try
@@ -386,9 +383,9 @@ directly instead of going through the owner, which is busy with the transaction.
 
 A migration is a value: a name, what it follows, and its operations.
 
-```kex
+```ruby
 using Harmat.Migration, as: Migration
-using Harmat.Migration, only: [createTable, addColumn, addIndex]
+using Harmat.Migration, only: [addColumn, addIndex, createTable]
 
 let change = Migration.define :create_users do
   createTable(:users) do |t|
@@ -399,7 +396,7 @@ let change = Migration.define :create_users do
 end
 
 let change = Migration.define :add_user_names, follows: :create_users do
-  addColumn(:users) do |t| t.text(:name, default: "") end
+  addColumn(:users) { |t| t.text(:name, default: "") }
 end
 ```
 
@@ -422,7 +419,7 @@ into the statement.
 That way it can change a column's type, its default, whether it may be
 NULL, or the values it lets in:
 
-```kex
+```ruby
 changeColumn(:users,
   from: { |t| t.text(:role, default: "member", oneOf: ["member", "admin"]) },
   to: { |t| t.text(:role, default: "member", oneOf: ["member", "admin", "owner"]) })
@@ -442,7 +439,7 @@ the same one, and after the merge the history has two heads — which
 `ordered` reports by name instead of interleaving them silently. It is
 settled by saying so, without touching either branch's migration:
 
-```kex
+```ruby
 let change = Migration.merge(:merge_names_and_avatars, [:add_user_names, :add_avatars])
 ```
 
@@ -451,7 +448,7 @@ table, so one that already ran one branch simply runs the other's next.
 
 ### Running them
 
-```kex
+```ruby
 Harmat.Migration.migrate(connection, migrations)       # the names it ran
 Harmat.Migration.rollback(connection, migrations, 2)   # the newest two, undone
 ```
@@ -500,10 +497,6 @@ rewritten.)
 - No savepoints: a transaction begun inside another joins it, and undoing
   the inner one undoes both.
 - Migrations are not run in a transaction: each statement commits.
-- `Harmat.Query`, a builder whose chains are evaluated while the program is
-  compiled, cannot be used from another package yet
-  ([kexhq/kex#444](https://github.com/kexhq/kex/issues/444)). It is why the
-  `sql` tag lives in `Harmat.Sql`.
 
 ## Modules
 
@@ -519,7 +512,7 @@ rewritten.)
 | `Harmat.Migration` | migrations: the DSL, the history, `migrate` and `rollback` |
 | `Harmat.Sql` | the `sql` tagged literal |
 | `Harmat.Odbc` | the ODBC boundary: `connect`, `sideload`, `execute`, `query`; `executing`, `querying` and `finish` inside a transaction |
-| `Harmat.Query` | the compile-time builder (see above) |
+| `Harmat.Query` | a small `SELECT` builder that runs while the program is compiled |
 
 ## Developing
 
