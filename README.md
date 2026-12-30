@@ -163,7 +163,7 @@ Database.select().from(users)
   .orderBy([:email], descending: [:credit])
   .all
 
-# Writes answer with the number of rows they changed.
+# Writes return the number of rows they changed.
 Database.insert(users).values({id: id, email: address, credit: 5}).run
 Database.update(users).set({credit: 6}).where(email == address).run
 Database.delete(users).where(email == address).run
@@ -186,7 +186,7 @@ end
   users (0.4ms)  SELECT id, email FROM users WHERE email = ?  ["ada@example.com"]  1 row
 ```
 
-| Finished with | Answers |
+| Finished with | Returns |
 | --- | --- |
 | `all` | `Result<[{String: String}], String>` |
 | `first` | `Result<{String: String}?, String>` |
@@ -226,7 +226,7 @@ individually to preserve the usual stop-at-first-failure behavior; wrap it in
 
 ### Records instead of rows
 
-A query answers with records when it is given their type:
+A query returns records when it is given their type:
 
 ```kex
 Database.select().from(users).by({owner: "ada"}).all(as: User)   # Result<[User], String>
@@ -322,11 +322,11 @@ with Harmat.Connection = Harmat.Database.Direct { connection: connection } do
 end
 ```
 
-Outside any `with` there is no database, and a query answers
+Outside any `with` there is no database, and a query returns
 `Error("no database connected")`.
 
 `Direct` is for code running in the process that opened the connection. An
-ODBC connection answers only that process, so an application that serves
+ODBC connection works only in that process, so an application that serves
 many processes opens a `Harmat.Store`: a process that owns the connection and
 runs what the others send it, one statement at a time.
 
@@ -358,7 +358,7 @@ Three things follow from it being a capability:
 ### Transactions
 
 `Database.transaction` runs a block as one transaction: what it does is
-kept when it answers `Ok`, and undone when it answers `Error` — so a `.try`
+kept when it returns `Ok`, and undone when it returns `Error` — so a `.try`
 that fails part-way undoes everything before it. Begun inside another, it
 joins that one.
 
@@ -460,7 +460,7 @@ Harmat.Migration.rollback(connection, migrations, 2)   # the newest two, undone
 ```
 
 Both take an open `Harmat.Odbc` connection and every migration of the
-application, in any order, and answer `Result<[String], String>`.
+application, in any order, and return `Result<[String], String>`.
 
 Nobody writes a "down": `rollback` works out the opposite of each operation
 and runs them last to first. Every migration it is about to undo is checked
@@ -478,7 +478,7 @@ for reversibility before the first is touched.
 `Harmat.Table.drift(tables, migrations)` replays the migration history into
 the tables it produces and lists every way they differ from the ones
 declared: a column declared but never migrated, a default changed in one
-place only. An application that refuses to start on a non-empty answer
+place only. An application that refuses to start on a non-empty result
 finds out at boot, not from an SQL error on a later request.
 
 ### A generator for the next one

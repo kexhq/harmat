@@ -2,7 +2,7 @@ using Harmat.Database, as: Database
 using Harmat.Migration, as: Migration
 using Harmat.Migration, only: [createTable]
 
-# On a SQLite file of its own; script/setup-odbc.sh and HARMAT_SPEC_DRIVER as
+# On a SQLite database in memory; script/setup-odbc.sh and HARMAT_SPEC_DRIVER as
 # for spec/database.spec.kex.
 describe("Harmat.Store") do
   let notes = Harmat.Table.define :notes do |t|
@@ -24,9 +24,8 @@ describe("Harmat.Store") do
   end
 
   it("is one database for every process, and keeps a transaction whole") do
-    let folder = FS.Directory.createTemporary("harmat-store").try
     let driver = ENV.get("HARMAT_SPEC_DRIVER").or("/opt/homebrew/lib/libsqlite3odbc.dylib")
-    let dsn = "Driver=${driver};Database=${folder}/store.sqlite3"
+    let dsn = "Driver=${driver};Database=:memory:"
     let store = Harmat.Store.open(dsn, tables: [notes], migrations: [first], odbc: ".odbc").try
     Assert.equal(store.migrate, Ok(["create_notes"]))
     Assert.equal(store.migrate, Ok([]))
@@ -41,6 +40,5 @@ describe("Harmat.Store") do
       Assert.equal(Database.select().from(notes).count, Ok(5))
     end
     Assert.equal(store.rollBack(1), Ok(["create_notes"]))
-    FS.Directory.deleteAll(folder)
   end
 end

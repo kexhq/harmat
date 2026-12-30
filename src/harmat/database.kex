@@ -23,7 +23,7 @@
 #   end
 #
 # The everyday ones have a shorter spelling — each still exactly one query,
-# finished and sent where it is written, answering rows and never anything
+# finished and sent where it is written, returning rows and never anything
 # that queries again later:
 #
 #   Database.all(users)                       # every row
@@ -35,7 +35,7 @@
 #   Database.exists?(users, {email: email})               # whether any row has these
 #   Database.belongingTo(posts, users, ids)   # the posts of each of these users
 #
-# Any query can answer with records instead of rows, of the type it is
+# Any query can return records instead of rows, of the type it is
 # given — `.all(as: User)`, `.first(as: User)` — and be narrowed by a map
 # of column to value as well as by conditions:
 #
@@ -69,7 +69,7 @@ using Harmat.Table, only: [Definition]
 using Harmat.Column, only: [Column, Storage, Characters, Flag, named, snaked]
 
 # An open connection as `Harmat.Connection`, for code that runs in the
-# process that owns it. (An ODBC connection answers only the process that
+# process that owns it. (An ODBC connection works only in the process that
 # opened it: an application serving many processes installs something that
 # asks the owner instead.)
 record Direct do
@@ -170,9 +170,9 @@ end
 
 # --- Transactions -----------------------------------------------------------
 
-# Runs `work` as one transaction: what it does is kept when it answers `Ok`,
-# and undone when it answers `Error` — so `.try` inside it undoes everything
-# before the failure. Its answer is `work`'s. Begun inside another, it joins
+# Runs `work` as one transaction: what it does is kept when it returns `Ok`,
+# and undone when it returns `Error` — so `.try` inside it undoes everything
+# before the failure. Its result is `work`'s. Begun inside another, it joins
 # that one.
 #
 #   Database.transaction do
@@ -194,7 +194,7 @@ end
 # --- The cache --------------------------------------------------------------
 
 # Runs `work` with each query in it sent once: asked again, with the same
-# SQL and the same values, it is answered with the rows it had the first
+# SQL and the same values, it returns the rows it had the first
 # time. Any insert, update, delete or transaction empties the cache, so
 # nothing read after a change is from before it. The cache is the process's
 # and lasts as long as `work`: a request, or one event of a live page —
@@ -207,7 +207,7 @@ foul cache(work: Block<T>) -> T do
   return work() if caching?()
 
   BEAM.erlang.put(:harmat_cache, {})
-  let answer = trying do
+  let result = trying do
     work()
   rescue
     reason => do
@@ -216,7 +216,7 @@ foul cache(work: Block<T>) -> T do
     end
   end
   BEAM.erlang.erase(:harmat_cache)
-  return answer
+  return result
 end
 
 # Whether this process is inside `cache`.
@@ -226,7 +226,7 @@ foul caching? = BEAM.erlang.get(:harmat_cache) != :undefined
 # --- The tally --------------------------------------------------------------
 
 # What a process has asked of the database: how many statements it sent,
-# how many queries the cache answered instead, and how long the database
+# how many queries came from the cache instead, and how long the database
 # took, in microseconds. One taken before some work and one after say what
 # the work cost:
 #
@@ -852,7 +852,7 @@ private do
   end
 
   # A SELECT, run and timed, and told to the logger (`Harmat.Logger`) —
-  # or answered from the cache, and told as that.
+  # or taken from the cache, and told as that.
   foul asked(statement: Statement) -> Result<[[String]], String> do
     match lookup(statement) do
       Just(found) => do

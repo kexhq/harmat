@@ -1,6 +1,6 @@
 # Harmat.Store — a database many processes share.
 #
-# An ODBC connection answers only the process that opened it. A store is a
+# An ODBC connection works only in the process that opened it. A store is a
 # process that owns one and runs every statement the others send it, one at a
 # time. It is a `Harmat.Connection`, so installing it is all a program does:
 #
@@ -66,15 +66,15 @@ foul open(dsn: String, tables: [Definition], migrations: [Migration], odbc: Stri
 
   Harmat.Odbc.sideload(odbc)
   let owner = Process.spawn(Owner { migrations: migrations })
-  return answered(owner.connect(dsn, within: 30_000)).map { |_| Store { owner: owner } }
+  return flattenError(owner.connect(dsn, within: 30_000)).map { |_| Store { owner: owner } }
 end
 
 make Store do
   # Runs the migrations this database has not run. Their names, oldest first.
-  foul migrate -> Result<[String], String> = answered(@owner.migrate(within: 120_000))
+  foul migrate -> Result<[String], String> = flattenError(@owner.migrate(within: 120_000))
 
   # Undoes the newest `count` migrations. Their names, newest first.
-  foul rollBack(count: Integer) -> Result<[String], String> = answered(@owner.rollBack(count, within: 120_000))
+  foul rollBack(count: Integer) -> Result<[String], String> = flattenError(@owner.rollBack(count, within: 120_000))
 end
 
 # Inside a transaction a statement is already in the owner's process, on the
@@ -84,37 +84,38 @@ make Store, implement: Harmat.Connection do
   foul run(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
     match Harmat.Database.ongoing() do
       Just(connection) => return Harmat.Odbc.executing(connection, statement)
-      None => return answered(@owner.execute(statement))
+      None => return flattenError(@owner.execute(statement))
     end
   end
 
   foul runMany(statement: Harmat.Odbc.Statement) -> Result<Integer, String> do
     match Harmat.Database.ongoing() do
       Just(connection) => return Harmat.Odbc.executingMany(connection, statement)
-      None => return answered(@owner.executeMany(statement))
+      None => return flattenError(@owner.executeMany(statement))
     end
   end
 
   foul ask(statement: Harmat.Odbc.Statement) -> Result<[[String]], String> do
     match Harmat.Database.ongoing() do
       Just(connection) => return Harmat.Odbc.querying(connection, statement)
-      None => return answered(@owner.query(statement))
+      None => return flattenError(@owner.query(statement))
     end
   end
 
   foul transaction(work: Block<Result<Any, String>>) -> Result<Any, String> do
     return work() if Harmat.Database.ongoing().set?
-    return answered(@owner.transact(work, within: 30_000))
+    return flattenError(@owner.transact(work, within: 30_000))
   end
 end
 
 private do
-  # The owner's answer, with a message that got none told apart.
-  let answered(answer: A or! SlotError<String>) -> A or! String do
-    match answer do
+  # A slot's result as a query's: the reason alone, whether the owner refused or
+  # never replied.
+  let flattenError(result: A or! SlotError<String>) -> A or! String do
+    match result do
       Ok(value) => Ok(value)
       Error(SlotError.Refused(reason)) => Error(reason)
-      Error(SlotError.Failed(reason)) => Error("the database did not answer: ${reason}")
+      Error(SlotError.Failed(reason)) => Error("the database did not reply: ${reason}")
     end
   end
 end
