@@ -74,7 +74,13 @@ main do
   # there must leave nothing behind — not a migration file nobody lists.
   let operations = match Harmat.Generators.Migration.listed(listing, number, name) do
     Just(updated) => [{ kind: "write", path: Harmat.Generators.Migration.LISTING, content: updated }, file]
-    None => [file]
+    None => do
+      # A migration nobody lists never runs, so say so instead of writing it.
+      if !listing.empty?
+        refused("${Harmat.Generators.Migration.LISTING} has no `let all = [ … ]` list, one migration a line, to add to")
+      end
+      [file]
+    end
   end
   IO.printLine(JSON.stringify({ version: 1, operations: operations }))
 end

@@ -46,10 +46,9 @@
 # a number, a flag ("TRUE", "true", "t", "1" or "yes"), an option ("" is
 # `None`), a list of text (separated by commas), or a constructor of a sum
 # type (`GroupChat` from "group_chat"). A field whose type is an alias is
-# read as text: Kex does not tell what an alias stands for at run time
-# (kexhq/kex#530). A field with no column of its name, or whose column holds
-# what its type cannot read, takes its declared default, and a record with
-# a required field left unfilled is an error. `renamed` maps a field to a
+# read as what the alias stands for. A field with no column of its name, or
+# whose column holds what its type cannot read, takes its declared default,
+# and a record with a required field left unfilled is an error. `renamed` maps a field to a
 # column of another name. A constructor written with `values`, `set` or
 # `by` is stored by that same name.
 #
@@ -685,13 +684,7 @@ make Select do
   # this module for how a field is filled), or as a selected value when
   # exactly one column was selected. `renamed` maps a record field to a
   # column of another name.
-  #
-  # (Two of each, not a `renamed` that defaults to `{}`: a method named like
-  # another, called from another module without its defaulted argument, is
-  # a call to a function that is not there — kexhq/kex#531.)
-  foul all(as: Type<T>) -> Result<[T], String> = this.all(as: as, renamed: {})
-
-  foul all(as: Type<T>, renamed: {String: String}) -> Result<[T], String> do
+  foul all(as: Type<T>, renamed: {String: String} = {}) -> Result<[T], String> do
     let kind = Type.of(as)
     if kind.record?
       return this.all.into { |rows| Harmat.Database.decodedAll(rows, as, renamed) }
@@ -703,9 +696,7 @@ make Select do
 
   # Runs the query for one row, as a record or selected value of type `as`:
   # the first, or `None`.
-  foul first(as: Type<T>) -> Result<T?, String> = this.first(as: as, renamed: {})
-
-  foul first(as: Type<T>, renamed: {String: String}) -> Result<T?, String> do
+  foul first(as: Type<T>, renamed: {String: String} = {}) -> Result<T?, String> do
     let kind = Type.of(as)
     if kind.record?
       return this.first.into { |row| Harmat.Database.optionally(row, as, renamed) }

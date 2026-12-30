@@ -4,10 +4,6 @@ using Harmat.Table, only: [Definition]
 using Harmat.Database, as: Database
 using Harmat.Database, only: [Direct]
 using Harmat.Confined, only: [Confined]
-# Without this, `owner == "a" || owner == "b"` is a Bool here: a column
-# from `users.textColumn(…)` doesn't bring Harmat.Schema's `||` along
-# (kexhq/kex#532).
-using Harmat.Schema, only: [Cond]
 
 let users = Table.define :users do |t|
   t.text(:id, primaryKey: true)
