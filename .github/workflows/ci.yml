@@ -56,6 +56,9 @@ jobs:
       - name: Query precompilation acceptance
         run: sh script/check-precompiled-queries.sh
 
+      - name: The migration generator
+        run: sh script/check-generator.sh
+
   postgres:
     name: Specs on PostgreSQL
     runs-on: ubuntu-latest

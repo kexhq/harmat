@@ -48,4 +48,10 @@ describe("Harmat.Generators.Migration") do
     Assert.truthy(updated.contains?("#   db/migrate/N0002_create_sessions.kex\n#   db/migrate/N0003_add_avatars.kex        ← head"))
     Assert.equal(listed("module DB.Migrations\n", 3, "add_avatars"), None)
   end
+
+  it("adds to a list that says its type") do
+    let typed = listing.replace("all : [Migration]\nlet all = [", "let all -> [Migration] = [")
+    let updated = listed(typed, 3, "add_avatars").try
+    Assert.truthy(updated.contains?("  DB.Migrate.N0002CreateSessions.change,\n  DB.Migrate.N0003AddAvatars.change\n]"))
+  end
 end

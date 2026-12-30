@@ -72,7 +72,7 @@ let source(number, name, head) do
     "module DB.Migrate.${numbered(number)}${titled(name)}",
     "",
     "using Harmat.Migration, as: Migration",
-    "using Harmat.Migration, only: [createTable, addColumn, addIndex]",
+    "using Harmat.Migration, only: [addColumn, addIndex, createTable]",
     "",
     "let change = Migration.define :${name}${follows} do",
     "  # createTable(:things) do |t|",
@@ -87,14 +87,15 @@ let source(number, name, head) do
   ].join("\n")
 end
 
-# The listing with one more entry at the end of its `all = [ … ]`, and the
+# The listing with one more entry at the end of its `let all = [ … ]`, with or
+# without a type (`let all -> [Migration] = [`), and the
 # "← head" note in its header moved to the new file. `None` when the listing
 # has no such list to add to.
 listed : String -> Integer -> String -> String?
 let listed(listing, number, name) do
   let entry = "DB.Migrate.${numbered(number)}${titled(name)}.change"
   let lines = listing.lines
-  match lines.findIndex { |line| line.trim.startsWith?("let all = [") } do
+  match lines.findIndex { |line| opensList?(line.trim) } do
     None => None
     Just(start) => match lines.drop(start).findIndex { |line| line.trim == "]" } do
       None => None
@@ -111,6 +112,10 @@ let listed(listing, number, name) do
 end
 
 private do
+  # Whether a line starts the list of migrations.
+  let opensList?(line: String) -> Bool
+    = line.startsWith?("let all ") && line.endsWith?("= [")
+
   # The text after `marker` on a line, or "" when the marker is not there.
   following : String -> String -> String
   let following(line, marker) do
