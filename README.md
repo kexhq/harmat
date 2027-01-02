@@ -26,7 +26,7 @@ both.
 In your package's `package.kex`:
 
 ```ruby
-tey("harmat", git: "https://github.com/kexhq/harmat", tag: "v0.5.1")
+tey("harmat", git: "https://github.com/kexhq/harmat", tag: "v0.5.2")
 ```
 
 then `tey install`. Harmat needs Kex 0.4.0 or newer, and at run time
